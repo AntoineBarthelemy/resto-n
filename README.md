@@ -1,3 +1,26 @@
+## Project context
+
+This repository is based on an existing application developed during **SAÉ 3.01** and has been **forked** to continue its development as part of **SAÉ 4.Real.01** in the **BUT Informatique** program.
+
+The objective of this project is to improve and extend the existing application by working on several aspects such as user experience (UX), code quality, security, automated testing, and developer experience (DX). New features will also be designed and implemented according to the project requirements.
+
+This work is carried out collaboratively using **GitLab**, following an **Agile workflow** (issues, branches, merge requests, and code reviews).
+
+## Team
+
+| Name | GitLab username | Role |
+|----------|-----------------|------|
+| Simisola Agbe | @agbe0001 | Maintainer |
+| Gaël Lefèvre | @lefe0306 | Maintainer |
+| Antoine Barthélémy | @bart0104 | Owner |
+| Tony Hadj Sadoun | @hadj0030 | Maintainer |
+
+
+
+<!--
+
+Ancienne version du README. Appuyons-nous sur ce qui a déjà été fait pour construire un README en anglais et plus précis.
+
 # SAE 3.01 Développement d’une application
 
 ## Auteurs
