@@ -6,6 +6,7 @@ use App\Repository\ProduitRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 #[ORM\Entity(repositoryClass: ProduitRepository::class)]
 #[ORM\InheritanceType('SINGLE_TABLE')]
@@ -20,28 +21,35 @@ abstract class Produit
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(['User_read'])]
     private ?int $id = null;
 
     #[ORM\Column(length: 64)]
+    #[Groups(['User_read'])]
     private ?string $libProduit = null;
 
     #[ORM\Column]
+    #[Groups(['User_read'])]
     private ?float $prixProduit = null;
 
     #[ORM\Column]
+    #[Groups(['User_read'])]
     private ?bool $visible = null;
 
     #[ORM\Column(length: 1024, nullable: true)]
+    #[Groups(['User_read'])]
     private ?string $descriptionProduit = null;
 
     #[ORM\ManyToOne(targetEntity: Restaurant::class, inversedBy: 'produits')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['User_read'])]
     private ?Restaurant $restaurant = null;
 
     /**
      * @var Collection<int, Allergene>
      */
     #[ORM\ManyToMany(targetEntity: Allergene::class, inversedBy: 'produits')]
+    #[Groups(['User_read'])]
     private Collection $allergenes;
 
     public function __construct()
