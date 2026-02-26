@@ -7,6 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 #[ORM\Entity(repositoryClass: PersonneRepository::class)]
 #[ORM\InheritanceType('SINGLE_TABLE')]
@@ -23,10 +24,10 @@ abstract class Personne implements UserInterface, PasswordAuthenticatedUserInter
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
-
+    #[Groups(['reservation:read'])]
     #[ORM\Column(length: 25, nullable: true)]
     private ?string $prenom = null;
-
+    #[Groups(['reservation:read'])]
     #[ORM\Column(length: 64, nullable: true)]
     private ?string $nom = null;
 

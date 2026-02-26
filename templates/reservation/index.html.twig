@@ -11,63 +11,75 @@
 {% endblock %}
 
 {% block body %}
-    <div class="container py-5">
+    <div class="container py-5"
+         id="reservations-app"
+         data-restaurant-id="{{ restaurant.id }}"
+         data-api-base="/api/reservations"
+         data-login-url="{{ path('app_login') }}"
+         data-show-url-template="{{ path('app_reservation_show', {id: restaurant.id, idReservation: 'RES_ID'}) }}"
+         data-delete-url-template="{{ path('app_reservation_delete', {id: restaurant.id, idReservation: 'RES_ID'}) }}"
+    >
         <div class="d-flex flex-column flex-xl-row justify-content-between align-items-center mb-4 gap-3">
             <h1 class="h3 fw-bold mb-0 text-center text-xl-start">Réservations</h1>
+
             <div class="d-flex flex-column flex-md-row align-items-center gap-2 w-100 w-xl-auto">
-                <form class="d-flex m-0 w-100 w-md-auto" role="search" action="{{ path('app_reservation', {id: restaurant.id}) }}">
-                    <input class="form-control me-2" type="search" name="searchText" placeholder="Recherche" aria-label="search" value="{{ searchText|default('') }}"/>
-                    <button class="btn btn-outline-success" type="submit">Recherche</button>
+
+                <form class="d-flex m-0 w-100 w-md-auto" id="filters-form">
+                    <input class="form-control me-2"
+                           id="filter-name"
+                           type="search"
+                           name="searchText"
+                           placeholder="Recherche par nom"
+                           value="{{ searchText|default('') }}"/>
+
+                    <input class="form-control me-2"
+                           id="filter-date"
+                           type="date"
+                           name="date"
+                           value="{{ dateFilter|default('') }}"/>
+
+                    <button class="btn btn-outline-success" type="submit">Filtrer</button>
                 </form>
+
                 <div class="d-flex flex-wrap justify-content-center gap-2 w-100 w-md-auto">
-                    <a href="{{ path('app_reservation', {id: restaurant.id}) }}" class="btn btn-outline-warning fw-bold shadow-sm flex-grow-1 flex-md-grow-0">
+                    <button type="button" id="btn-all" class="btn btn-outline-warning fw-bold shadow-sm flex-grow-1 flex-md-grow-0">
                         Toutes
-                    </a>
-                    <a href="{{ path('app_reservation', {id: restaurant.id, filter: 'today'}) }}" class="btn btn-warning fw-bold shadow-sm flex-grow-1 flex-md-grow-0">
+                    </button>
+                    <button type="button" id="btn-today" class="btn btn-warning fw-bold shadow-sm flex-grow-1 flex-md-grow-0">
                         Aujourd'hui
-                    </a>
-                    <a href="{{ path('app_restaurant_home', {id: restaurant.id}) }}" class="btn btn-outline-secondary fw-bold shadow-sm bi bi-arrow-left flex-grow-1 flex-md-grow-0">
+                    </button>
+
+                    <a href="{{ path('app_restaurant_home', {id: restaurant.id}) }}"
+                       class="btn btn-outline-secondary fw-bold shadow-sm bi bi-arrow-left flex-grow-1 flex-md-grow-0">
                         Retour
                     </a>
-                    <a href="{{ path('app_reservation_create', {id: restaurant.id}) }}" class="btn btn-warning fw-bold shadow-sm bi bi-plus-lg flex-grow-1 flex-md-grow-0">
+
+                    <a href="{{ path('app_reservation_create', {id: restaurant.id}) }}"
+                       class="btn btn-warning fw-bold shadow-sm bi bi-plus-lg flex-grow-1 flex-md-grow-0">
                         Créer
                     </a>
                 </div>
             </div>
         </div>
-        <div class="row g-4">
-            {% for reservation in reservations %}
-                <div class="col-md-6 col-lg-4">
-                    <div class="card h-100 border-0 shadow-sm hover-lift overflow-hidden">
-                        <div class="card-body p-0">
-                            <div class="bg-warning p-3 d-flex justify-content-between align-items-center border-bottom">
-                                <span class="fw-bold bi bi-calendar3 me-1 text-dark"> {{ reservation.date|date('d/m/Y') }}</span>
-                                <span class="badge bg-dark">{{ reservation.heure|date('H:i') }}</span>
-                            </div>
-                            <div class="p-3">
-                                <small class="text-muted d-block text-uppercase fw-bold" style="font-size: 0.7rem;">Client</small>
-                                <h5 class="fw-bold text-dark mb-2">{{ reservation.client.prenom }} {{ reservation.client.nom }}</h5>
-                                <div class="d-flex align-items-center text-muted">
-                                    <i class="bi bi-people me-2 text-warning"></i>
-                                    <span>{{ reservation.nbPers }} couverts</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-footer bg-white border-0 p-3 d-flex justify-content-between">
-                            <a href="{{ path('app_reservation_show', {id: restaurant.id, idReservation: reservation.id}) }}" class="btn btn-sm btn-warning fw-bold shadow-sm">
-                                Voir détails
-                            </a>
-                            <a href="{{ path('app_reservation_delete', {id: restaurant.id, idReservation: reservation.id}) }}" class="btn btn-sm btn-outline-danger shadow-sm bi bi-trash">
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            {% else %}
-                <div class="col-12 text-center py-5">
-                    <i class="bi bi-calendar-x display-1 text-muted"></i>
-                    <p class="h5 text-muted mt-3">Aucune réservation pour le moment.</p>
-                </div>
-            {% endfor %}
+
+        <div id="reservations-error" class="alert alert-danger d-none"></div>
+
+
+        <div class="row g-4" id="reservations-grid"></div>
+
+
+        <div class="col-12 text-center py-5 d-none" id="reservations-empty">
+            <i class="bi bi-calendar-x display-1 text-muted"></i>
+            <p class="h5 text-muted mt-3">Aucune réservation pour le moment.</p>
         </div>
+
+
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center" id="reservations-pagination"></ul>
+        </nav>
     </div>
+{% endblock %}
+
+{% block javascripts %}
+    <script src="{{ asset('js/reservations_index.js') }}" defer></script>
 {% endblock %}
