@@ -91,26 +91,19 @@ class ReservationController extends AbstractController
 
     #[IsGranted(new Expression('is_granted("ROLE_SERVEUR") or is_granted("ROLE_PROPRIETAIRE")'))]
     #[Route('{id}/reservation', name: 'app_reservation')]
-    public function indexReservation(Request $request, Restaurant $restaurant, ReservationRepository $reservationRepository, #[MapQueryParameter] string $searchText = ''): Response
+    public function indexReservation(Request $request, Restaurant $restaurant): Response
     {
         if ($restaurant->getProprietaire() !== $this->getUser() && !$restaurant->getServeurs()->contains($this->getUser())) {
             throw $this->createAccessDeniedException('Accès interdit');
         }
-        $filter = $request->query->get('filter');
-        if ('today' === $filter) {
-            $reservations = $reservationRepository->findTodayByReservation($restaurant);
-        } elseif ('' !== $searchText) {
-            $reservations = $reservationRepository->searchByClientName($restaurant, $searchText);
-        } else {
-            $reservations = $reservationRepository->findByRestaurantWithDetailsReservations($restaurant);
-        }
 
         return $this->render('reservation/index.html.twig', [
             'restaurant' => $restaurant,
-            'reservations' => $reservations,
+
+            'searchText' => (string) $request->query->get('searchText', ''),
+            'dateFilter' => (string) $request->query->get('date', ''),
         ]);
     }
-
     #[IsGranted(new Expression('is_granted("ROLE_SERVEUR") or is_granted("ROLE_PROPRIETAIRE")'))]
     #[Route('{id}/reservation/{idReservation}', name: 'app_reservation_show')]
     public function showReservation(Restaurant $restaurant, #[MapEntity(mapping: ['idReservation' => 'id'])] Reservation $reservation, ReservationRepository $reservationRepository): Response
