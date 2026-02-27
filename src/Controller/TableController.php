@@ -70,8 +70,17 @@ final class TableController extends AbstractController
             throw $this->createAccessDeniedException('Accès interdit');
         }
 
+        if (!$table->getReservations()->isEmpty()) {
+            $this->addFlash('danger', 'Impossible de supprimer une table ayant des réservations.');
+            return $this->redirectToRoute('app_restaurant_tables', [
+                'restaurant' => $restaurant->getId()
+            ]);
+        }
+
+
         if ($this->isCsrfTokenValid('delete'.$table->getId(), $request->request->get('_token'))) {
             if (!$table->isDisponible()) {
+                print_r("coucou");
                 $this->addFlash('danger', 'Impossible de supprimer une table occupée.');
             } else {
                 $em->remove($table);
