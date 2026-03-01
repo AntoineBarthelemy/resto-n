@@ -3,8 +3,7 @@
 namespace App\Form;
 
 use App\Entity\Commande;
-use App\Entity\Produit;
-use Doctrine\ORM\EntityRepository;
+use App\Entity\Serveur;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -14,28 +13,19 @@ class CommandeType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $restaurant = $options['restaurant'];
-
         $builder
-            ->add('produits', EntityType::class, [
-                'class' => Produit::class,
-                'query_builder' => function (EntityRepository $er) use ($restaurant) {
-                    return $er->createQueryBuilder('p')
-                        ->where('p.restaurant = :res')
-                        ->setParameter('res', $restaurant)
-                        ->orderBy('p.prixProduit', 'ASC')
-                        ->addOrderBy('p.libProduit', 'ASC');
-                },
-                'multiple' => true,
-                'expanded' => true,
-                'choice_label' => 'libProduit',
-                'by_reference' => false,
+            ->add('statut')
+            ->add('serveur', EntityType::class, [
+                'class' => Serveur::class,
+                'choice_label' => 'nom',
+                'required' => false,
             ]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(['data_class' => Commande::class, 'restaurant' => null]);
-        $resolver->setRequired('restaurant');
+        $resolver->setDefaults([
+            'data_class' => Commande::class,
+        ]);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\Restaurant;
 use App\Entity\Table;
 use App\Form\TableType;
+use App\Repository\CommandeRepository;
 use App\Repository\TableRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -18,17 +19,25 @@ final class TableController extends AbstractController
 {
     #[Route('/proprietaire/{restaurant}/tables', name: 'app_restaurant_tables')]
     #[IsGranted(new Expression('is_granted("ROLE_SERVEUR") or is_granted("ROLE_PROPRIETAIRE")'))]
-    public function index(TableRepository $tableRepo, Restaurant $restaurant): Response
+    public function index(TableRepository $tableRepo, CommandeRepository $commandeRepo, Restaurant $restaurant): Response
     {
         if ($restaurant->getProprietaire() !== $this->getUser() && !$restaurant->getServeurs()->contains($this->getUser())) {
             throw $this->createAccessDeniedException('Accès interdit');
         }
 
-        $tables = $tableRepo->findRestaurantWithReservations($restaurant);
+        $tables = $tableRepo->findBy(['restaurant' => $restaurant]);
+
+        $tablesWithStatus = [];
+        foreach ($tables as $table) {
+            $tablesWithStatus[] = [
+                'table' => $table,
+                'occupee' => $commandeRepo->hasCommandeEnCours($table),
+            ];
+        }
 
         return $this->render('table/index.html.twig', [
             'restaurant' => $restaurant,
-            'tables' => $tables,
+            'tables' => $tablesWithStatus,
         ]);
     }
 
@@ -80,7 +89,6 @@ final class TableController extends AbstractController
 
         if ($this->isCsrfTokenValid('delete'.$table->getId(), $request->request->get('_token'))) {
             if (!$table->isDisponible()) {
-                print_r("coucou");
                 $this->addFlash('danger', 'Impossible de supprimer une table occupée.');
             } else {
                 $em->remove($table);

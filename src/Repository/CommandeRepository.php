@@ -7,6 +7,7 @@ use App\Entity\Commande;
 use App\Entity\Menu;
 use App\Entity\Plat;
 use App\Entity\Restaurant;
+use App\Entity\Table;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -44,6 +45,31 @@ class CommandeRepository extends ServiceEntityRepository
     //            ->getOneOrNullResult()
     //        ;
     //    }
+
+    public function hasCommandeEnCours(Table $table): bool
+    {
+        return (bool) $this->createQueryBuilder('c')
+            ->select('1')
+            ->andWhere('c.table = :table')
+            ->andWhere('c.isPaye = false')
+            ->setParameter('table', $table)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    public function findCommandeEnCours(Restaurant $restaurant, Table $table): ?Commande
+    {
+        return $this->createQueryBuilder('c')
+            ->andWhere('c.restaurant = :restaurant')
+            ->andWhere('c.table = :table')
+            ->andWhere('c.statut = :statut')
+            ->setParameter('restaurant', $restaurant)
+            ->setParameter('table', $table)
+            ->setParameter('statut', 'EN_COURS')
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 
     public function CountTotalByRestaurantCommandes(Restaurant $restaurant): int
     {
