@@ -4,8 +4,10 @@ namespace App\Controller;
 
 use App\Entity\Boisson;
 use App\Entity\Commande;
+use App\Entity\LigneCommande;
 use App\Entity\Menu;
 use App\Entity\Plat;
+use App\Entity\Produit;
 use App\Entity\Restaurant;
 use App\Entity\Table;
 use App\Form\CommandeType;
@@ -30,7 +32,6 @@ class CommandeController extends AbstractController
         if (!$isProprio && !$isServeurDuResto) {
             throw $this->createAccessDeniedException('Accès interdit');
         }
-        $reservations = $restaurant->getReservations();
 
         $commandes = $restaurant->getCommandes();
 
@@ -41,43 +42,65 @@ class CommandeController extends AbstractController
     }
 
     #[Route('/{id}/{table}/commande/create', name: 'app_commande_create')]
-    public function create(Restaurant $restaurant, Request $request, Table $table, EntityManagerInterface $em): Response
+    public function create(Restaurant $restaurant, Table $table, Request $request, EntityManagerInterface $em): Response
     {
         $user = $this->getUser();
-        $isProprio = ($restaurant->getProprietaire() === $user);
-        $isServeurDuResto = $restaurant->getServeurs()->contains($user);
-        if (!$isProprio && !$isServeurDuResto) {
-            throw $this->createAccessDeniedException('Accès interdit');
+        $isProprio = $restaurant->getProprietaire() === $user;
+        $isServeur = $restaurant->getServeurs()->contains($user);
+
+        if (!$isProprio && !$isServeur) {
+            throw $this->createAccessDeniedException();
         }
+
         if ($table->getRestaurant() !== $restaurant) {
-            throw $this->createAccessDeniedException('Accès interdit');
+            throw $this->createAccessDeniedException();
         }
 
-        $commande = $em->getRepository(Commande::class)->findOneBy([
-            'tables' => $table,
-            'restaurant' => $restaurant,
-            'isPaye' => false,
-        ]);
-
+        $commande = $em->getRepository(Commande::class)->findCommandeEnCours($restaurant, $table);
         if (!$commande) {
-            $user = $this->getUser();
             $commande = new Commande();
-            $commande->setTables($table);
             $commande->setRestaurant($restaurant);
-
-            if ($isServeurDuResto) {
-                $commande->setServeur($user);
-            } else {
-                $commande->setServeur(null);
-            }
-
-            if ($table->isDisponible()) {
-                $table->setDisponible(false);
-            }
+            $commande->setTable($table);
+            $commande->setStatut('EN_COURS');
+            $commande->setDateCommande(new \DateTime());
+            $commande->setServeur($isServeur ? $user : null);
+            $commande->setPrixTotal(0.0);
         }
 
-        $form = $this->createForm(CommandeType::class, $commande, ['restaurant' => $restaurant]);
+        $form = $this->createForm(CommandeType::class, $commande);
         $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $qtys = $request->request->all('qtys');
+            $total = 0;
+
+            $commande->getLignes()->clear();
+
+            foreach ($qtys as $produitId => $qty) {
+                if ($qty < 1) continue;
+                $produit = $em->getRepository(Produit::class)->find($produitId);
+                if (!$produit) continue;
+
+                $ligne = new LigneCommande();
+                $ligne->setCommande($commande);
+                $ligne->setProduit($produit);
+                $ligne->setQuantite($qty);
+                $ligne->setPrixUnitaire($produit->getPrixProduit());
+                $commande->addLigne($ligne);
+
+                $total += $produit->getPrixProduit() * $qty;
+            }
+
+            $commande->setPrixTotal($total);
+            $commande->setPrixCommande($total);
+
+            $table->setDisponible(false);
+
+            $em->persist($commande);
+            $em->flush();
+
+            return $this->redirectToRoute('app_commande_index', ['id' => $restaurant->getId()]);
+        }
 
         $produitsGroupes = [
             'Entrées' => [],
@@ -87,47 +110,15 @@ class CommandeController extends AbstractController
             'Menus' => [],
         ];
 
-        $choices = $form->get('produits')->getConfig()->getAttribute('choice_list')->getChoices();
-
-        foreach ($choices as $index => $produit) {
-            $categorie = null;
+        foreach ($restaurant->getProduits() as $produit) {
             if ($produit instanceof Boisson) {
-                $categorie = 'Boissons';
+                $produitsGroupes['Boissons'][] = $produit;
             } elseif ($produit instanceof Menu) {
-                $categorie = 'Menus';
+                $produitsGroupes['Menus'][] = $produit;
             } elseif ($produit instanceof Plat) {
-                $typePlat = $produit->getTypePlat()->getLib();
-                if ('Entrée' === $typePlat) {
-                    $categorie = 'Entrées';
-                } elseif ('Plat' === $typePlat) {
-                    $categorie = 'Plats';
-                } elseif ('Dessert' === $typePlat) {
-                    $categorie = 'Desserts';
-                }
+                $type = $produit->getTypePlat()->getLib();
+                $produitsGroupes[$type.'s'][] = $produit;
             }
-            if ($categorie) {
-                $produitsGroupes[$categorie][$index] = $produit;
-            }
-        }
-
-        if ($form->isSubmitted() && $form->isValid()) {
-            $qtys = $request->request->all('qtys');
-            $total = 0;
-            foreach ($commande->getProduits() as $produit) {
-                $qte = isset($qtys[$produit->getId()]) ? (int) $qtys[$produit->getId()] : 1;
-                $total += ($produit->getPrixProduit() * $qte);
-                for ($i = 1; $i < $qte; ++$i) {
-                    $commande->addProduit($produit);
-                }
-            }
-            $commande->setPrixCommande($total);
-            if (method_exists($commande, 'setDateCommande')) {
-                $commande->setDateCommande(new \DateTime());
-            }
-            $em->persist($commande);
-            $em->flush();
-
-            return $this->redirectToRoute('app_commande_index', ['id' => $restaurant->getId()]);
         }
 
         return $this->render('commande/create.html.twig', [
@@ -135,16 +126,19 @@ class CommandeController extends AbstractController
             'restaurant' => $restaurant,
             'table' => $table,
             'serveur' => $user,
-            'produitsGroupes' => array_filter($produitsGroupes), ]);
+            'produitsGroupes' => array_filter($produitsGroupes),
+            'commande' => $commande,
+        ]);
     }
 
     #[Route('/{id}/commandes/{commande}/payer', name: 'app_commande_payer')]
     public function payer(Restaurant $restaurant, Commande $commande, EntityManagerInterface $em): Response
     {
         $commande->setIsPaye(true);
-        $table = $commande->getTables();
+        $commande->setStatut('PAYEE');
+
+        $table = $commande->getTable();
         if ($table) {
-            $table->setDisponible(true);
             foreach ($table->getReservations() as $reservation) {
                 if ('Occupee' === $reservation->getStatus()) {
                     $reservation->setStatus('Terminee');
@@ -172,30 +166,18 @@ class CommandeController extends AbstractController
             throw $this->createAccessDeniedException('Accès interdit');
         }
 
-        $form = $this->createForm(CommandeType::class, $commande, ['restaurant' => $restaurant]);
+        $form = $this->createForm(CommandeType::class, $commande);
         $form->handleRequest($request);
 
         $produitsGroupes = ['Entrées' => [], 'Plats' => [], 'Desserts' => [], 'Boissons' => [], 'Menus' => []];
-        $choices = $form->get('produits')->getConfig()->getAttribute('choice_list')->getChoices();
-
-        foreach ($choices as $index => $produit) {
-            $categorie = null;
+        foreach ($restaurant->getProduits() as $produit) {
             if ($produit instanceof Boisson) {
-                $categorie = 'Boissons';
+                $produitsGroupes['Boissons'][] = $produit;
             } elseif ($produit instanceof Menu) {
-                $categorie = 'Menus';
+                $produitsGroupes['Menus'][] = $produit;
             } elseif ($produit instanceof Plat) {
-                $typePlat = $produit->getTypePlat()->getLib();
-                if ('Entrée' === $typePlat) {
-                    $categorie = 'Entrées';
-                } elseif ('Plat' === $typePlat) {
-                    $categorie = 'Plats';
-                } elseif ('Dessert' === $typePlat) {
-                    $categorie = 'Desserts';
-                }
-            }
-            if ($categorie) {
-                $produitsGroupes[$categorie][$index] = $produit;
+                $type = $produit->getTypePlat()->getLib();
+                $produitsGroupes[$type.'s'][] = $produit;
             }
         }
 
@@ -203,22 +185,26 @@ class CommandeController extends AbstractController
             $qtys = $request->request->all('qtys');
             $total = 0;
 
-            foreach ($commande->getProduits() as $p) {
-                $commande->removeProduit($p);
+            $commande->getLignes()->clear();
+
+            foreach ($qtys as $produitId => $qty) {
+                if ($qty < 1) continue;
+                $produit = $em->getRepository(Produit::class)->find($produitId);
+                if (!$produit) continue;
+
+                $ligne = new LigneCommande();
+                $ligne->setCommande($commande);
+                $ligne->setProduit($produit);
+                $ligne->setQuantite($qty);
+                $ligne->setPrixUnitaire($produit->getPrixProduit());
+                $commande->addLigne($ligne);
+
+                $total += $produit->getPrixProduit() * $qty;
             }
 
-            $produitsSelectionnes = $form->get('produits')->getData();
-
-            foreach ($produitsSelectionnes as $produit) {
-                $qte = isset($qtys[$produit->getId()]) ? (int) $qtys[$produit->getId()] : 1;
-                $total += ($produit->getPrixProduit() * $qte);
-
-                for ($i = 0; $i < $qte; ++$i) {
-                    $commande->addProduit($produit);
-                }
-            }
-
+            $commande->setPrixTotal($total);
             $commande->setPrixCommande($total);
+
             $em->flush();
 
             return $this->redirectToRoute('app_commande_index', ['id' => $restaurant->getId()]);
@@ -227,7 +213,7 @@ class CommandeController extends AbstractController
         return $this->render('commande/create.html.twig', [
             'form' => $form->createView(),
             'restaurant' => $restaurant,
-            'table' => $commande->getTables(),
+            'table' => $commande->getTable(),
             'serveur' => $user,
             'produitsGroupes' => array_filter($produitsGroupes),
         ]);

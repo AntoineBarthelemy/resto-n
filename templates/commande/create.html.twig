@@ -46,36 +46,35 @@
 
                         <div class="collapse show mt-3" id="collapse-{{ loop.index }}">
                             <div class="row g-3">
-                                {% for index, p in produits %}
-                                    {% set child = form.produits[index] %}
-                                    {% set qteInitiale = 0 %}
-                                    {% for prodId in form.vars.value.produits %}
-                                        {% if prodId.id == p.id %}{% set qteInitiale = qteInitiale + 1 %}{% endif %}
+                                {% for p in produits %}
+                                    {% set selectedCount = 0 %}
+                                    {% for ligne in commande.lignes %}
+                                        {% if ligne.produit.id == p.id %}
+                                            {% set selectedCount = ligne.quantite %}
+                                        {% endif %}
                                     {% endfor %}
 
                                     <div class="col-md-6 col-xl-4">
-                                        <div class="card h-100 border-2 product-card js-product-card shadow-sm {{ child.vars.checked ? 'active' : '' }}"
+                                        <div class="card h-100 border-2 product-card js-product-card shadow-sm {{ selectedCount > 0 ? 'active' : '' }}"
                                              data-price="{{ p.prixProduit|number_format(2, '.', '') }}"
                                              style="cursor: pointer; border-radius: 10px;">
                                             <div class="card-body p-3">
                                                 <div class="d-flex align-items-center mb-2">
-                                                    <div class="d-none">
-                                                        {{ form_widget(child, {attr: {class: 'js-check'}}) }}
-                                                    </div>
                                                     <div class="flex-grow-1">
                                                         <span class="d-block fw-bold text-dark">{{ p.libProduit }}</span>
                                                         <span class="text-success small fw-bold">{{ p.prixProduit|number_format(2, ',', ' ') }} €</span>
                                                     </div>
-                                                    <div class="js-icon-check text-success d-none">
-                                                        <i class="fas fa-check-circle h4 mb-0"></i>
-                                                    </div>
                                                 </div>
-                                                <div class="js-qty-container {{ child.vars.checked ? '' : 'd-none' }} border-top pt-2">
+
+                                                <div class="js-qty-container {{ selectedCount > 0 ? '' : 'd-none' }} border-top pt-2">
                                                     <div class="input-group input-group-sm mb-2">
                                                         <span class="input-group-text bg-light border-0 small">Qté</span>
-                                                        <input type="number" name="qtys[{{ p.id }}]"
+                                                        <input type="number"
+                                                               name="qtys[{{ p.id }}]"
                                                                class="form-control border-0 bg-light text-center js-qty-input"
-                                                               value="{{ qteInitiale > 0 ? qteInitiale : 1 }}" min="1"
+                                                               value="{{ selectedCount > 0 ? selectedCount : 1 }}"
+                                                               min="1"
+                                                               {% if selectedCount == 0 %}disabled{% endif %}
                                                                onclick="event.stopPropagation();">
                                                     </div>
 
@@ -85,21 +84,27 @@
                                                                 <label class="x-small fw-bold text-muted">ENTRÉE</label>
                                                                 <select name="comp[{{ p.id }}][e]" class="form-select form-select-sm" onclick="event.stopPropagation();">
                                                                     <option value="">-- Choisir --</option>
-                                                                    {% for item in produitsGroupes['Entrées']|default([]) %}<option value="{{ item.id }}">{{ item.libProduit }}</option>{% endfor %}
+                                                                    {% for item in produitsGroupes['Entrées']|default([]) %}
+                                                                        <option value="{{ item.id }}">{{ item.libProduit }}</option>
+                                                                    {% endfor %}
                                                                 </select>
                                                             </div>
                                                             <div class="mb-2">
                                                                 <label class="x-small fw-bold text-muted">PLAT</label>
                                                                 <select name="comp[{{ p.id }}][p]" class="form-select form-select-sm" onclick="event.stopPropagation();">
                                                                     <option value="">-- Choisir --</option>
-                                                                    {% for item in produitsGroupes['Plats']|default([]) %}<option value="{{ item.id }}">{{ item.libProduit }}</option>{% endfor %}
+                                                                    {% for item in produitsGroupes['Plats']|default([]) %}
+                                                                        <option value="{{ item.id }}">{{ item.libProduit }}</option>
+                                                                    {% endfor %}
                                                                 </select>
                                                             </div>
                                                             <div>
                                                                 <label class="x-small fw-bold text-muted">DESSERT</label>
                                                                 <select name="comp[{{ p.id }}][d]" class="form-select form-select-sm" onclick="event.stopPropagation();">
                                                                     <option value="">-- Choisir --</option>
-                                                                    {% for item in produitsGroupes['Desserts']|default([]) %}<option value="{{ item.id }}">{{ item.libProduit }}</option>{% endfor %}
+                                                                    {% for item in produitsGroupes['Desserts']|default([]) %}
+                                                                        <option value="{{ item.id }}">{{ item.libProduit }}</option>
+                                                                    {% endfor %}
                                                                 </select>
                                                             </div>
                                                         </div>
@@ -128,48 +133,51 @@
                 </div>
             </div>
         </div>
-        {% do form.produits.setRendered() %}
         {{ form_end(form) }}
     </div>
 
-    <style>
-        .product-card.active { border-color: #198754 !important; background-color: #f8fffb; }
-        .x-small { font-size: 0.7rem; }
-    </style>
-
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
             const cards = document.querySelectorAll('.js-product-card');
             const totalDisplay = document.getElementById('total-display');
 
             function updateTotal() {
                 let total = 0;
-                document.querySelectorAll('.js-check:checked').forEach(check => {
-                    const card = check.closest('.js-product-card');
-                    const price = parseFloat(card.dataset.price);
-                    const qty = parseInt(card.querySelector('.js-qty-input').value) || 1;
-                    total += (price * qty);
-                });
-                totalDisplay.innerText = total.toLocaleString('fr-FR', { minimumFractionDigits: 2 });
-            }
 
-            updateTotal();
+                document.querySelectorAll('.js-qty-input:not([disabled])').forEach(input => {
+                    const card = input.closest('.js-product-card');
+                    const price = parseFloat(card.dataset.price);
+                    const qty = parseInt(input.value) || 1;
+                    total += price * qty;
+                });
+
+                totalDisplay.innerText = total.toLocaleString('fr-FR', {
+                    minimumFractionDigits: 2
+                });
+            }
 
             cards.forEach(card => {
                 const qtyInput = card.querySelector('.js-qty-input');
                 const qtyContainer = card.querySelector('.js-qty-container');
 
-                card.addEventListener('click', function() {
-                    const checkbox = this.querySelector('.js-check');
+                card.addEventListener('click', function () {
+                    const active = card.classList.toggle('active');
 
-                    checkbox.checked = !checkbox.checked;
-                    this.classList.toggle('active', checkbox.checked);
-                    qtyContainer.classList.toggle('d-none', !checkbox.checked);
+                    qtyContainer.classList.toggle('d-none', !active);
+                    qtyInput.disabled = !active;
+
+                    if (active && qtyInput.value < 1) {
+                        qtyInput.value = 1;
+                    }
 
                     updateTotal();
                 });
+
                 qtyInput.addEventListener('input', updateTotal);
             });
+
+            updateTotal();
         });
     </script>
+
 {% endblock %}

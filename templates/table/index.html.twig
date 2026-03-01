@@ -16,21 +16,23 @@
             <div>
                 <h1 class="fw-bold h2 mb-0">Plan des Tables</h1>
             </div>
+
             {% if app.user == restaurant.proprietaire %}
-                <a href="{{ path('app_table_create', {restaurant: restaurant.id}) }}" class="btn btn-primary rounded-3 shadow-sm">
+                <a href="{{ path('app_table_create', { restaurant: restaurant.id }) }}" class="btn btn-primary rounded-3 shadow-sm">
                     <i class="bi bi-plus-circle me-1"></i> Ajouter une table
                 </a>
             {% endif %}
         </div>
 
         <div class="row g-4 pb-4">
-            {% for table in tables %}
-                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
-                    {% set statut = table.bientotReserver %}
-                    {% set reservation = table.getFirstReservation %}
+            {% for item in tables %}
+                {% set table = item.table %}
+                {% set occupee = item.occupee %}
+                {% set reservation = item.reservation ?? null %}
 
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
                     <div class="card h-100 shadow-sm border-0 overflow-hidden">
-                        {% if statut == 'Occupé' %}
+                        {% if occupee %}
                             {% if reservation %}
                                 <a href="{{ path('app_reservation_show', {id: restaurant.id, idReservation: reservation.id}) }}" class="text-decoration-none">
                                     <div class="py-2 text-center bg-danger text-white">
@@ -42,13 +44,6 @@
                                     <small class="fw-bold text-uppercase">Occupé</small>
                                 </div>
                             {% endif %}
-
-                        {% elseif statut == 'Reservee' %}
-                            <a href="{{ path('app_reservation_show', {id: restaurant.id, idReservation: reservation.id}) }}" class="text-decoration-none">
-                                <div class="py-2 text-center bg-warning text-dark">
-                                    <small class="fw-bold text-uppercase">Réservé</small>
-                                </div>
-                            </a>
                         {% else %}
                             <div class="py-2 text-center bg-success text-white">
                                 <small class="fw-bold text-uppercase">Libre</small>
@@ -59,17 +54,21 @@
                             <div class="fs-3 fw-bold mb-1">
                                 <span>N°{{ table.numero }}</span>
                             </div>
-                            {% if statut == 'Reservee' and reservation %}
+
+                            {% if reservation %}
                                 <span class="small text-truncate d-block">{{ reservation.client.nom }}</span>
                             {% endif %}
+
                             <div class="text-muted small mb-2">
                                 <span>{{ table.nbPlace }} places</span>
                             </div>
+
                             <a href="{{ path('app_commande_create', {id: restaurant.id, table: table.id}) }}"
                                class="btn btn-sm btn-light border rounded-3 px-2 mt-auto mb-2">
                                 <i class="bi bi-plus-lg small"></i>
                                 <span>Commande</span>
                             </a>
+
                             {% if app.user == restaurant.proprietaire %}
                                 <form method="post" action="{{ path('app_table_delete', {restaurant: restaurant.id, id: table.id}) }}"
                                       onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer la table N°{{ table.numero }} ?');"
@@ -83,11 +82,13 @@
                         </div>
                     </div>
                 </div>
+
             {% else %}
                 <div class="col-12 text-center py-5">
                     <p class="text-muted">Aucune table n'a encore été configurée pour ce restaurant.</p>
                 </div>
             {% endfor %}
+
         </div>
     </div>
 {% endblock %}

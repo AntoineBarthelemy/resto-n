@@ -17,6 +17,7 @@ final class CommandeFactory extends PersistentProxyObjectFactory
      */
     public function __construct()
     {
+        parent::__construct();
     }
 
     #[\Override]
@@ -34,9 +35,12 @@ final class CommandeFactory extends PersistentProxyObjectFactory
     protected function defaults(): array|callable
     {
         return [
-            'dateCommande' => self::faker()->dateTimeBetween('-1 day', 'now'),
-            'prixCommande' => 0,
+            'dateCommande' => \DateTime::createFromFormat('Y-m-d H:i:s', self::faker()->dateTimeBetween('-1 day', 'now')->format('Y-m-d H:i:s')),
+            'prixCommande' => 0.0,
+            'prixTotal' => 0.0,
+            'statut' => 'en cours',
             'isPaye' => true,
+            'table' => TableFactory::random(),
         ];
     }
 
@@ -48,6 +52,6 @@ final class CommandeFactory extends PersistentProxyObjectFactory
     {
         return $this
             // ->afterInstantiate(function(Commande $commande): void {})
-        ;
+            ;
     }
 }
